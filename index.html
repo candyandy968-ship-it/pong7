@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PLASMA PONG — Cheat Edition</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap');
+
+  :root {
+    --neon-cyan: #00f5ff;
+    --neon-pink: #ff006e;
+    --neon-green: #39ff14;
+    --neon-yellow: #ffe600;
+    --neon-orange: #ff6b00;
+    --bg: #030010;
+    --panel: rgba(0,245,255,0.05);
+    --border: rgba(0,245,255,0.2);
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--neon-cyan);
+    font-family: 'Share Tech Mono', monospace;
+    overflow: hidden;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+  }
+
+  #bg-grid {
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,245,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,245,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  #scanline {
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.15) 2px,
+      rgba(0,0,0,0.15) 4px
+    );
+    pointer-events: none;
+    z-index: 100;
+  }
+
+  header {
+    position: relative;
+    z-index: 10;
+    text-align: center;
+    padding: 8px 0 4px;
+    width: 100%;
+  }
+
+  header h1 {
+    font-family: 'Orbitron', sans-serif;
+    font-weight: 900;
+    font-size: clamp(18px, 3vw, 32px);
+    letter-spacing: 0.3em;
+    color: var(--neon-cyan);
+    text-shadow: 0 0 10px var(--neon-cyan), 0 0 30px var(--neon-cyan), 0 0 60px rgba(0,245,255,0.3);
+    animation: flicker 4s infinite;
+  }
+
+  @keyframes flicker {
+    0%,95%,100% { opacity:1; }
+    96% { opacity:0.6; }
+    97% { opacity:1; }
+    98% { opacity:0.4; }
+    99% { opacity:1; }
+  }
+
+  #score-bar {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 40px;
+    padding: 4px 20px;
+    position: relative;
+    z-index: 10;
+  }
+
+  .score-player {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .score-label {
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    opacity: 0.6;
+  }
+
+  .score-value {
+    font-family: 'Orbitron', sans-serif;
+    font-size: clamp(28px, 5vw, 52px);
+    font-weight: 900;
+    line-height: 1;
+  }
+
+  .score-left .score-value { color: var(--neon-cyan); text-shadow: 0 0 20px var(--neon-cyan); }
+  .score-right .score-value { color: var(--neon-pink); text-shadow: 0 0 20px var(--neon-pink); }
+
+  .score-divider {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 24px;
+    opacity: 0.3;
+  }
+
+  #game-wrap {
+    position: relative;
+    z-index: 10;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+  }
+
+  canvas {
+    display: block;
+    border: 1px solid var(--border);
+    box-shadow:
+      0 0 20px rgba(0,245,255,0.2),
+      0 0 60px rgba(0,245,255,0.05),
+      inset 0 0 60px rgba(0,0,0,0.5);
+  }
+
+  #cheat-bar {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    gap: 8px;
+    padding: 6px 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+    width: 100%;
+    max-width: 900px;
+  }
+
+  .cheat-btn {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    padding: 5px 10px;
+    border: 1px solid;
+    background: transparent;
+    cursor: pointer;
+    transition: all 0.15s;
+    position: relative;
+    overflow: hidden;
+    text-transform: uppercase;
+  }
+
+  .cheat-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+
+  .cheat-btn:hover::before { opacity: 1; }
+
+  .cheat-btn.c-magnet { color: var(--neon-cyan); border-color: var(--neon-cyan); }
+  .cheat-btn.c-magnet::before { background: rgba(0,245,255,0.1); }
+  .cheat-btn.c-magnet.active { background: rgba(0,245,255,0.2); box-shadow: 0 0 10px var(--neon-cyan); }
+
+  .cheat-btn.c-fastflick { color: var(--neon-pink); border-color: var(--neon-pink); }
+  .cheat-btn.c-fastflick::before { background: rgba(255,0,110,0.1); }
+
+  .cheat-btn.c-slow { color: var(--neon-yellow); border-color: var(--neon-yellow); }
+  .cheat-btn.c-slow::before { background: rgba(255,230,0,0.1); }
+  .cheat-btn.c-slow.active { background: rgba(255,230,0,0.15); box-shadow: 0 0 10px var(--neon-yellow); }
+
+  .cheat-btn.c-multiball { color: var(--neon-green); border-color: var(--neon-green); }
+  .cheat-btn.c-multiball::before { background: rgba(57,255,20,0.1); }
+  .cheat-btn.c-multiball.active { background: rgba(57,255,20,0.15); box-shadow: 0 0 10px var(--neon-green); }
+
+  .cheat-btn.c-bigpaddle { color: var(--neon-orange); border-color: var(--neon-orange); }
+  .cheat-btn.c-bigpaddle::before { background: rgba(255,107,0,0.1); }
+  .cheat-btn.c-bigpaddle.active { background: rgba(255,107,0,0.15); box-shadow: 0 0 10px var(--neon-orange); }
+
+  .cheat-btn.c-freeze { color: #cc44ff; border-color: #cc44ff; }
+  .cheat-btn.c-freeze::before { background: rgba(200,68,255,0.1); }
+
+  .key-hint {
+    font-size: 9px;
+    opacity: 0.4;
+    display: block;
+    margin-top: 1px;
+    text-align: center;
+  }
+
+  #status-bar {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    gap: 20px;
+    padding: 4px 10px 6px;
+    font-size: 10px;
+    opacity: 0.5;
+    letter-spacing: 0.15em;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  #overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(3,0,16,0.9);
+    backdrop-filter: blur(4px);
+  }
+
+  #overlay h2 {
+    font-family: 'Orbitron', sans-serif;
+    font-size: clamp(24px, 5vw, 52px);
+    font-weight: 900;
+    letter-spacing: 0.3em;
+    margin-bottom: 16px;
+    text-shadow: 0 0 30px currentColor;
+  }
+
+  #overlay p {
+    font-size: 13px;
+    letter-spacing: 0.15em;
+    opacity: 0.7;
+    margin-bottom: 8px;
+    text-align: center;
+  }
+
+  #overlay .controls-grid {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 6px 24px;
+    margin: 16px 0 24px;
+    font-size: 12px;
+    opacity: 0.8;
+  }
+
+  #overlay .controls-grid span:nth-child(odd) { color: var(--neon-cyan); }
+
+  #start-btn {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.3em;
+    padding: 14px 40px;
+    border: 2px solid var(--neon-cyan);
+    background: transparent;
+    color: var(--neon-cyan);
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: all 0.2s;
+    animation: pulse-border 2s infinite;
+  }
+
+  #start-btn:hover {
+    background: rgba(0,245,255,0.15);
+    box-shadow: 0 0 30px var(--neon-cyan);
+  }
+
+  @keyframes pulse-border {
+    0%,100% { box-shadow: 0 0 10px var(--neon-cyan); }
+    50% { box-shadow: 0 0 30px var(--neon-cyan), 0 0 60px rgba(0,245,255,0.3); }
+  }
+
+  .cheat-notification {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%,-50%);
+    font-family: 'Orbitron', sans-serif;
+    font-size: clamp(16px, 3vw, 28px);
+    font-weight: 900;
+    letter-spacing: 0.3em;
+    z-index: 150;
+    pointer-events: none;
+    animation: notif-anim 1.5s forwards;
+    text-shadow: 0 0 20px currentColor;
+    white-space: nowrap;
+  }
+
+  @keyframes notif-anim {
+    0% { opacity:0; transform:translate(-50%,-60%) scale(0.8); }
+    20% { opacity:1; transform:translate(-50%,-50%) scale(1.05); }
+    70% { opacity:1; }
+    100% { opacity:0; transform:translate(-50%,-40%) scale(0.95); }
+  }
+</style>
+</head>
+<body>
+
+<div id="bg-grid"></div>
+<div id="scanline"></div>
+
+<header>
+  <h1>⚡ PLASMA PONG — CHEAT EDITION ⚡</h1>
+</header>
+
+<div id="score-bar">
+  <div class="score-player score-left">
+    <span class="score-label">YOU</span>
+    <span class="score-value" id="score-l">0</span>
+  </div>
+  <span class="score-divider">:</span>
+  <div class="score-player score-right">
+    <span class="score-label">CPU</span>
+    <span class="score-value" id="score-r">0</span>
+  </div>
+</div>
+
+<div id="game-wrap">
+  <canvas id="c"></canvas>
+</div>
+
+<div id="cheat-bar">
+  <button class="cheat-btn c-magnet" id="btn-magnet" onclick="toggleCheat('magnet')">
+    🧲 MAGNET PADDLE
+    <span class="key-hint">[Q]</span>
+  </button>
+  <button class="cheat-btn c-fastflick" id="btn-fastflick" onclick="activateCheat('fastflick')">
+    ⚡ FAST FLICK
+    <span class="key-hint">[W]</span>
+  </button>
+  <button class="cheat-btn c-slow" id="btn-slow" onclick="toggleCheat('slow')">
+    🕐 SLOW MOTION
+    <span class="key-hint">[E]</span>
+  </button>
+  <button class="cheat-btn c-multiball" id="btn-multiball" onclick="toggleCheat('multiball')">
+    🔮 MULTI-BALL
+    <span class="key-hint">[R]</span>
+  </button>
+  <button class="cheat-btn c-bigpaddle" id="btn-bigpaddle" onclick="toggleCheat('bigpaddle')">
+    📏 BIG PADDLE
+    <span class="key-hint">[T]</span>
+  </button>
+  <button class="cheat-btn c-freeze" id="btn-freeze" onclick="activateCheat('freeze')">
+    ❄️ FREEZE CPU
+    <span class="key-hint">[F]</span>
+  </button>
+</div>
+
+<div id="status-bar">
+  <span>↑↓ / W-S: MOVE</span>
+  <span>Q-W-E-R-T-F: CHEATS</span>
+  <span>SPACE: PAUSE</span>
+  <span>FIRST TO 7 WINS</span>
+</div>
+
+<div id="overlay">
+  <h2 style="color:var(--neon-cyan)">PLASMA PONG</h2>
+  <p style="color:var(--neon-pink); font-family:Orbitron; font-size:11px; letter-spacing:0.3em">CHEAT EDITION</p>
+  <div class="controls-grid">
+    <span>↑ / W</span><span>Move Up</span>
+    <span>↓ / S</span><span>Move Down</span>
+    <span>[Q]</span><span>Magnet Paddle</span>
+    <span>[W]</span><span>Fast Flick</span>
+    <span>[E]</span><span>Slow Motion</span>
+    <span>[R]</span><span>Multi-Ball</span>
+    <span>[T]</span><span>Big Paddle</span>
+    <span>[F]</span><span>Freeze CPU</span>
+  </div>
+  <button id="start-btn" onclick="startGame()">INSERT COIN</button>
+</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+
+// Audio context
+let audioCtx;
+function getAudio() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+
+function playTone(freq, type, dur, vol = 0.3, detune = 0) {
+  try {
+    const a = getAudio();
+    const osc = a.createOscillator();
+    const gain = a.createGain();
+    osc.connect(gain); gain.connect(a.destination);
+    osc.type = type; osc.frequency.value = freq;
+    if (detune) osc.detune.value = detune;
+    gain.gain.setValueAtTime(vol, a.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, a.currentTime + dur);
+    osc.start(); osc.stop(a.currentTime + dur);
+  } catch(e) {}
+}
+
+function playHit() { playTone(220, 'square', 0.08, 0.25); playTone(440, 'sine', 0.05, 0.1); }
+function playWall() { playTone(180, 'sawtooth', 0.06, 0.15); }
+function playScore() {
+  playTone(523, 'sine', 0.15, 0.4);
+  setTimeout(() => playTone(659, 'sine', 0.15, 0.4), 100);
+  setTimeout(() => playTone(784, 'sine', 0.3, 0.4), 200);
+}
+function playLose() {
+  playTone(300, 'sawtooth', 0.1, 0.3);
+  setTimeout(() => playTone(200, 'sawtooth', 0.15, 0.3), 100);
+  setTimeout(() => playTone(150, 'sawtooth', 0.2, 0.3), 200);
+}
+function playCheat() {
+  playTone(800, 'square', 0.05, 0.2);
+  setTimeout(() => playTone(1000, 'square', 0.05, 0.2), 60);
+  setTimeout(() => playTone(1200, 'square', 0.1, 0.2), 120);
+}
+function playMagnet() { playTone(600, 'sine', 0.03, 0.1); }
+function playFreeze() {
+  playTone(200, 'sine', 0.3, 0.3, 0);
+  setTimeout(() => playTone(150, 'sine', 0.3, 0.2), 150);
+}
+
+// Resize
+function resize() {
+  const maxW = Math.min(window.innerWidth - 20, 900);
+  const maxH = window.innerHeight - 220;
+  const ratio = 16/9;
+  let w = maxW, h = w / ratio;
+  if (h > maxH) { h = maxH; w = h * ratio; }
+  canvas.width = Math.floor(w);
+  canvas.height = Math.floor(h);
+}
+resize();
+window.addEventListener('resize', () => { resize(); resetPositions(); });
+
+// Game state
+const W = () => canvas.width;
+const H = () => canvas.height;
+
+const PW = () => W() * 0.018;
+const BASE_PH = () => H() * 0.18;
+const BALL_R = () => W() * 0.013;
+const SPEED = () => W() * 0.006;
+
+let state = {
+  running: false,
+  paused: false,
+  scoreL: 0,
+  scoreR: 0,
+  maxScore: 7,
+};
+
+let paddle = { y: 0, vy: 0 };
+let cpu = { y: 0, frozen: 0 };
+let balls = [];
+let particles = [];
+let cheats = { magnet: false, slow: false, multiball: false, bigpaddle: false };
+let trailPoints = [];
+
+function resetPositions() {
+  paddle.y = H() / 2;
+  cpu.y = H() / 2;
+  balls = [newBall()];
+  trailPoints = [];
+}
+
+function newBall(vx, vy) {
+  const speed = SPEED();
+  const angle = (Math.random() * 60 - 30) * Math.PI / 180;
+  const dir = Math.random() > 0.5 ? 1 : -1;
+  return {
+    x: W() / 2, y: H() / 2,
+    vx: vx !== undefined ? vx : speed * dir * Math.cos(angle),
+    vy: vy !== undefined ? vy : speed * Math.sin(angle),
+    trail: [],
+    hue: Math.random() * 60 - 30,
+    glow: 1,
+  };
+}
+
+function spawnParticles(x, y, color, count = 12) {
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const sp = Math.random() * 4 + 1;
+    particles.push({
+      x, y,
+      vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+      life: 1, maxLife: 0.6 + Math.random() * 0.4,
+      r: Math.random() * 4 + 1,
+      color,
+    });
+  }
+}
+
+const keys = {};
+document.addEventListener('keydown', e => {
+  keys[e.key] = true;
+  if (e.key === ' ') { e.preventDefault(); togglePause(); }
+  if (e.key === 'q' || e.key === 'Q') toggleCheat('magnet');
+  if (e.key === 'w' || e.key === 'W') { if (state.running) activateCheat('fastflick'); }
+  if (e.key === 'e' || e.key === 'E') toggleCheat('slow');
+  if (e.key === 'r' || e.key === 'R') toggleCheat('multiball');
+  if (e.key === 't' || e.key === 'T') toggleCheat('bigpaddle');
+  if (e.key === 'f' || e.key === 'F') { if (state.running) activateCheat('freeze'); }
+});
+document.addEventListener('keyup', e => { keys[e.key] = false; });
+
+function togglePause() {
+  if (!state.running) return;
+  state.paused = !state.paused;
+}
+
+function toggleCheat(name) {
+  cheats[name] = !cheats[name];
+  const btnMap = { magnet:'btn-magnet', slow:'btn-slow', multiball:'btn-multiball', bigpaddle:'btn-bigpaddle' };
+  const btn = document.getElementById(btnMap[name]);
+  if (btn) btn.classList.toggle('active', cheats[name]);
+  playCheat();
+  showNotification(cheats[name] ? `${name.toUpperCase()} ON` : `${name.toUpperCase()} OFF`,
+    cheats[name] ? '#00f5ff' : '#888');
+
+  if (name === 'multiball' && cheats.multiball && state.running) {
+    for (let i = 0; i < 2; i++) balls.push(newBall());
+  }
+  if (name === 'multiball' && !cheats.multiball) {
+    balls = balls.slice(0, 1);
+  }
+}
+
+function activateCheat(name) {
+  playCheat();
+  if (name === 'fastflick') {
+    if (!balls.length) return;
+    const b = balls[0];
+    b.vx = Math.sign(b.vx) * SPEED() * 4.5;
+    b.vy = (Math.random() - 0.5) * SPEED() * 3;
+    b.glow = 3;
+    spawnParticles(b.x, b.y, '#ff006e', 20);
+    showNotification('⚡ FAST FLICK!', '#ff006e');
+  }
+  if (name === 'freeze') {
+    cpu.frozen = 180;
+    playFreeze();
+    spawnParticles(W() - PW() * 2 - 10, cpu.y, '#cc44ff', 25);
+    showNotification('❄️ CPU FROZEN!', '#cc44ff');
+  }
+}
+
+function showNotification(text, color = '#00f5ff') {
+  const el = document.createElement('div');
+  el.className = 'cheat-notification';
+  el.textContent = text;
+  el.style.color = color;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 1600);
+}
+
+function startGame() {
+  document.getElementById('overlay').style.display = 'none';
+  state.running = true;
+  state.paused = false;
+  state.scoreL = 0; state.scoreR = 0;
+  updateScore();
+  resetPositions();
+  loop();
+}
+
+function updateScore() {
+  document.getElementById('score-l').textContent = state.scoreL;
+  document.getElementById('score-r').textContent = state.scoreR;
+}
+
+let lastTime = 0;
+function loop(ts = 0) {
+  if (!state.running) return;
+  requestAnimationFrame(loop);
+  const dt = Math.min((ts - lastTime) / 16.67, 3);
+  lastTime = ts;
+  if (!state.paused) update(dt);
+  draw();
+}
+
+function update(dt) {
+  const slow = cheats.slow ? 0.35 : 1;
+  const eff = dt * slow;
+  const ph = cheats.bigpaddle ? BASE_PH() * 1.8 : BASE_PH();
+
+  // Player movement
+  const speed = H() * 0.012 * eff;
+  if (keys['ArrowUp'] || keys['w'] || keys['W']) paddle.y -= speed;
+  if (keys['ArrowDown'] || keys['s'] || keys['S']) paddle.y += speed;
+  paddle.y = Math.max(ph/2, Math.min(H() - ph/2, paddle.y));
+
+  // CPU movement
+  if (cpu.frozen > 0) {
+    cpu.frozen -= dt;
+  } else {
+    const targetBall = balls.reduce((best, b) => b.vx > 0 ? b : best, balls[0]);
+    if (targetBall) {
+      const cpuSpeed = H() * 0.008 * eff;
+      const diff = targetBall.y - cpu.y;
+      cpu.y += Math.sign(diff) * Math.min(Math.abs(diff), cpuSpeed);
+    }
+    cpu.y = Math.max(ph/2, Math.min(H() - ph/2, cpu.y));
+  }
+
+  // Update balls
+  for (let bi = balls.length - 1; bi >= 0; bi--) {
+    const b = balls[bi];
+
+    // Magnet cheat
+    if (cheats.magnet) {
+      const px = PW() + 4;
+      const dist = Math.hypot(b.x - px, b.y - paddle.y);
+      if (dist < W() * 0.25 && b.vx < 0) {
+        const force = 0.3 * eff;
+        b.vx += (px - b.x) * force * 0.01;
+        b.vy += (paddle.y - b.y) * force * 0.01;
+        playMagnet();
+      }
+    }
+
+    b.trail.push({ x: b.x, y: b.y });
+    if (b.trail.length > 18) b.trail.shift();
+
+    b.x += b.vx * eff;
+    b.y += b.vy * eff;
+    b.glow = Math.max(1, b.glow - 0.05 * eff);
+
+    const br = BALL_R();
+    const pw = PW();
+    const ph2 = ph;
+
+    // Wall bounce
+    if (b.y - br < 0) { b.y = br; b.vy = Math.abs(b.vy); playWall(); spawnParticles(b.x, 0, '#00f5ff', 6); }
+    if (b.y + br > H()) { b.y = H()-br; b.vy = -Math.abs(b.vy); playWall(); spawnParticles(b.x, H(), '#00f5ff', 6); }
+
+    // Left paddle collision
+    const lPaddleX = pw + 4;
+    if (b.x - br < lPaddleX + pw && b.x > lPaddleX - pw && b.vx < 0) {
+      if (Math.abs(b.y - paddle.y) < ph2/2 + br) {
+        b.x = lPaddleX + pw + br;
+        const impact = (b.y - paddle.y) / (ph2/2);
+        const speed2 = Math.hypot(b.vx, b.vy);
+        const boost = Math.min(speed2 * 1.08, SPEED() * 3.5);
+        b.vx = boost;
+        b.vy = impact * boost * 0.9;
+        b.glow = 2;
+        playHit();
+        spawnParticles(b.x, b.y, '#00f5ff', 10);
+      }
+    }
+
+    // Right paddle collision
+    const rPaddleX = W() - pw - 4;
+    if (b.x + br > rPaddleX - pw && b.x < rPaddleX + pw && b.vx > 0) {
+      if (Math.abs(b.y - cpu.y) < ph2/2 + br) {
+        b.x = rPaddleX - pw - br;
+        const impact = (b.y - cpu.y) / (ph2/2);
+        const speed2 = Math.hypot(b.vx, b.vy);
+        const boost = Math.min(speed2 * 1.06, SPEED() * 3);
+        b.vx = -boost;
+        b.vy = impact * boost * 0.9;
+        b.glow = 2;
+        playHit();
+        spawnParticles(b.x, b.y, '#ff006e', 10);
+      }
+    }
+
+    // Scoring
+    if (b.x - br < 0) {
+      if (balls.length === 1 || bi === 0) {
+        state.scoreR++;
+        updateScore();
+        playLose();
+        spawnParticles(W()/2, H()/2, '#ff006e', 30);
+        if (state.scoreR >= state.maxScore) { endGame(false); return; }
+        setTimeout(() => { balls = [newBall()]; if (cheats.multiball) { balls.push(newBall()); balls.push(newBall()); }}, 800);
+        balls.splice(bi, 1);
+      } else {
+        balls.splice(bi, 1);
+      }
+      continue;
+    }
+
+    if (b.x + br > W()) {
+      if (balls.length === 1 || bi === 0) {
+        state.scoreL++;
+        updateScore();
+        playScore();
+        spawnParticles(W()/2, H()/2, '#00f5ff', 30);
+        if (state.scoreL >= state.maxScore) { endGame(true); return; }
+        setTimeout(() => { balls = [newBall()]; if (cheats.multiball) { balls.push(newBall()); balls.push(newBall()); }}, 800);
+        balls.splice(bi, 1);
+      } else {
+        balls.splice(bi, 1);
+      }
+      continue;
+    }
+  }
+
+  // Update particles
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx * eff; p.y += p.vy * eff;
+    p.vy += 0.1 * eff;
+    p.vx *= 0.95;
+    p.life -= (dt / 60) / p.maxLife;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+}
+
+function draw() {
+  ctx.clearRect(0, 0, W(), H());
+
+  // Background
+  ctx.fillStyle = '#030010';
+  ctx.fillRect(0, 0, W(), H());
+
+  // Center line
+  ctx.setLineDash([H()*0.02, H()*0.02]);
+  ctx.strokeStyle = 'rgba(0,245,255,0.12)';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(W()/2, 0); ctx.lineTo(W()/2, H()); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Center circle
+  ctx.strokeStyle = 'rgba(0,245,255,0.07)';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(W()/2, H()/2, H()*0.12, 0, Math.PI*2); ctx.stroke();
+
+  // Particles
+  for (const p of particles) {
+    ctx.globalAlpha = p.life;
+    ctx.fillStyle = p.color;
+    ctx.shadowBlur = 10; ctx.shadowColor = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r * p.life, 0, Math.PI*2); ctx.fill();
+  }
+  ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+
+  const ph = cheats.bigpaddle ? BASE_PH() * 1.8 : BASE_PH();
+  const pw = PW();
+
+  // Draw paddles
+  drawPaddle(pw + 4, paddle.y, pw, ph, '#00f5ff', cheats.magnet);
+  drawPaddle(W() - pw - 4, cpu.y, pw, ph, cpu.frozen > 0 ? '#cc44ff' : '#ff006e', false);
+
+  // Draw balls
+  for (const b of balls) {
+    drawBall(b);
+  }
+
+  // Slow motion overlay
+  if (cheats.slow) {
+    ctx.fillStyle = 'rgba(255,230,0,0.03)';
+    ctx.fillRect(0, 0, W(), H());
+  }
+
+  // Freeze indicator
+  if (cpu.frozen > 0) {
+    ctx.fillStyle = 'rgba(204,68,255,0.04)';
+    ctx.fillRect(W()/2, 0, W()/2, H());
+  }
+
+  // Paused
+  if (state.paused) {
+    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+    ctx.fillRect(0,0,W(),H());
+    ctx.fillStyle = '#00f5ff';
+    ctx.font = `bold ${W()*0.06}px Orbitron, monospace`;
+    ctx.textAlign = 'center';
+    ctx.shadowBlur = 30; ctx.shadowColor = '#00f5ff';
+    ctx.fillText('PAUSED', W()/2, H()/2);
+    ctx.shadowBlur = 0;
+    ctx.font = `${W()*0.02}px Share Tech Mono, monospace`;
+    ctx.fillStyle = 'rgba(0,245,255,0.5)';
+    ctx.fillText('PRESS SPACE TO CONTINUE', W()/2, H()/2 + W()*0.05);
+    ctx.textAlign = 'left';
+  }
+}
+
+function drawPaddle(x, y, w, h, color, magnetActive) {
+  ctx.save();
+  // Glow
+  ctx.shadowBlur = magnetActive ? 30 : 15;
+  ctx.shadowColor = color;
+  if (magnetActive) {
+    ctx.shadowBlur = 40 + Math.sin(Date.now() * 0.01) * 15;
+  }
+
+  // Body
+  const grad = ctx.createLinearGradient(x - w, y - h/2, x + w, y + h/2);
+  grad.addColorStop(0, color + '33');
+  grad.addColorStop(0.5, color + 'cc');
+  grad.addColorStop(1, color + '33');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.roundRect(x - w, y - h/2, w * 2, h, w * 0.4);
+  ctx.fill();
+
+  // Border
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Inner highlight
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = color + '80';
+  ctx.lineWidth = 0.5;
+  ctx.beginPath();
+  ctx.roundRect(x - w + 2, y - h/2 + 2, w * 2 - 4, h - 4, w * 0.3);
+  ctx.stroke();
+
+  // Magnet field
+  if (magnetActive) {
+    ctx.globalAlpha = 0.15 + Math.sin(Date.now() * 0.008) * 0.05;
+    const mGrad = ctx.createRadialGradient(x, y, 0, x, y, h * 1.5);
+    mGrad.addColorStop(0, color);
+    mGrad.addColorStop(1, 'transparent');
+    ctx.fillStyle = mGrad;
+    ctx.beginPath(); ctx.arc(x, y, h * 1.5, 0, Math.PI*2); ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+}
+
+function drawBall(b) {
+  ctx.save();
+  const br = BALL_R();
+
+  // Trail
+  for (let i = 0; i < b.trail.length; i++) {
+    const t = b.trail[i];
+    const alpha = (i / b.trail.length) * 0.5;
+    const r = br * (i / b.trail.length);
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = `hsl(${185 + b.hue}, 100%, 70%)`;
+    ctx.beginPath(); ctx.arc(t.x, t.y, r, 0, Math.PI*2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // Glow
+  ctx.shadowBlur = 20 * b.glow;
+  ctx.shadowColor = `hsl(${185 + b.hue}, 100%, 70%)`;
+
+  // Ball
+  const grad = ctx.createRadialGradient(b.x - br*0.3, b.y - br*0.3, 0, b.x, b.y, br);
+  grad.addColorStop(0, '#ffffff');
+  grad.addColorStop(0.3, `hsl(${185 + b.hue}, 100%, 80%)`);
+  grad.addColorStop(1, `hsl(${185 + b.hue}, 100%, 50%)`);
+  ctx.fillStyle = grad;
+  ctx.beginPath(); ctx.arc(b.x, b.y, br, 0, Math.PI*2); ctx.fill();
+
+  ctx.restore();
+}
+
+function endGame(won) {
+  state.running = false;
+  const overlay = document.getElementById('overlay');
+  overlay.innerHTML = '';
+  overlay.style.display = 'flex';
+
+  const h2 = document.createElement('h2');
+  h2.style.color = won ? '#39ff14' : '#ff006e';
+  h2.textContent = won ? '🏆 YOU WIN!' : '💀 GAME OVER';
+  overlay.appendChild(h2);
+
+  const p = document.createElement('p');
+  p.textContent = `Final Score: ${state.scoreL} — ${state.scoreR}`;
+  p.style.fontSize = '16px';
+  p.style.marginBottom = '24px';
+  overlay.appendChild(p);
+
+  const btn = document.createElement('button');
+  btn.id = 'start-btn';
+  btn.textContent = 'PLAY AGAIN';
+  btn.onclick = () => {
+    balls = [];
+    particles = [];
+    Object.keys(cheats).forEach(k => { cheats[k] = false; });
+    document.querySelectorAll('.cheat-btn').forEach(b => b.classList.remove('active'));
+    startGame();
+  };
+  overlay.appendChild(btn);
+
+  if (won) playScore(); else playLose();
+}
+</script>
+</body>
+</html>
